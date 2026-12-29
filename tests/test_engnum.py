@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from engineering_notation import EngNumber, EngUnit, __version__
 from engineering_notation.eng_notation import _split_value_and_unit
@@ -653,3 +655,59 @@ def test_value_error():
 
     with pytest.raises(ValueError):
         EngUnit("XXX")
+
+def test_engunit_from_division_with_explicit_unit():
+    voltage = EngUnit(5, unit="V")
+    resistance = EngUnit(1.2, unit="Ω")
+
+    expected = voltage / resistance
+    expected.unit = "A"
+    result = EngUnit(voltage / resistance, unit="A")
+
+    assert result.unit == "A"
+    assert result.eng_num.number == expected.eng_num.number == Decimal("4.17")
+    assert str(result) == str(expected) == "4.17A"
+
+
+@pytest.mark.parametrize(
+    ("value", "exact", "original_text", "copy_text"),
+    [
+        ("1.23456789k", Decimal("1234.56789"), "1.2 kΩ", "1.23457:kA"),
+        ("-1.23456789m", Decimal("-0.00123456789"), "-1.2 mΩ", "-1.23457:mA"),
+    ],
+)
+def test_engunit_from_engunit_preserves_exact_value_with_new_format(
+    value, exact, original_text, copy_text
+):
+    source = EngUnit(value, precision=1, unit="Ω", separator=" ")
+    assert str(source) == original_text
+
+    copied = EngUnit(source, precision=5, unit="A", separator=":")
+
+    assert copied.eng_num is not source.eng_num
+    assert copied.eng_num.number == source.eng_num.number == exact
+    assert str(copied) == copy_text
+    assert str(source) == original_text
+    assert source.unit == "Ω"
+    assert source.eng_num.precision == 1
+    assert source.eng_num.separator == " "
+
+
+def test_engunit_from_engunit_respects_significant_digits_and_explicit_empty_unit():
+    source = EngUnit("1.23456789k", precision=1, unit="Ω", separator=" ")
+    copied = EngUnit(source, precision=0, significant=4, unit="", separator=":")
+
+    assert copied.unit == ""
+    assert copied.eng_num.number == Decimal("1234.56789")
+    assert str(copied) == "1.235:k"
+    assert str(source) == "1.2 kΩ"
+
+
+def test_engunit_from_engunit_uses_new_defaults_without_inheriting_unit():
+    source = EngUnit("1.23456789k", precision=1, unit="Ω", separator=" ")
+    copied = EngUnit(source)
+
+    assert copied.unit is None
+    assert copied.eng_num.number == Decimal("1234.56789")
+    assert str(copied) == "1.23k"
+    assert str(source) == "1.2 kΩ"

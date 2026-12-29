@@ -104,7 +104,9 @@ class EngUnit:
         Initialize an engineering number with an optional unit suffix.
 
         Args:
-            value: String, int, float, or EngNumber value to parse.
+            value: String, int, float, EngNumber, or EngUnit value to parse.
+                An EngUnit supplies its numeric value without its unit or
+                formatting options.
             precision: Decimal places used when significant is 0.
                 Defaults to 2 when None.
             significant: Significant digits; takes precedence over precision.
@@ -121,6 +123,11 @@ class EngUnit:
                 self.unit = parsed_unit
 
             self.eng_num = EngNumber(new_value, precision, significant, separator)
+
+        elif isinstance(value, EngUnit):
+            # Initialize the new formatting options, then copy the exact Decimal.
+            self.eng_num = EngNumber(0, precision, significant, separator)
+            self.eng_num.number = value.eng_num.number
 
         else:
             self.eng_num = EngNumber(value, precision, significant, separator)
